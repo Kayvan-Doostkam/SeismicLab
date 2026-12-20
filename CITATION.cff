@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Please cite SeismicLab and separately credit the sources of the ground motions used."
+title: SeismicLab
+version: '4.2.0'
+type: software
+authors:
+  - family-names: Doostkam
+    given-names: Kayvan
+license: MIT

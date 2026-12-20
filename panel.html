@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Kayvan Doostkam | SPDX-License-Identifier: MIT -->
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>SeismicLab 4.2</title>
+<link rel="icon" href="data:,"><style>canvas[hidden]{display:none!important}#notice{color:#ffca90;line-height:1.8}
+@font-face{font-family:v;src:url(/font)}body{background:#081521;color:#edf5ff;font:16px v,Arial;margin:4vh auto;width:min(930px,94%)}header,section{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}article{background:#102639;border:1px solid #24435b;border-radius:19px;padding:22px;margin:14px 0}h2,b,a{color:#68e4cf}label{flex:1 1 185px;color:#bfd2ea}select,input,button{display:block;width:100%;background:#071623;color:white;border:1px solid #36546d;padding:10px;border-radius:9px;font:inherit;box-sizing:border-box}input{direction:ltr}button{cursor:pointer;width:auto;padding:10px 20px}button:hover,.bad{border-color:#ffac61}button:disabled{opacity:.45}#go{background:#68e4cf;color:#081521;font-weight:bold}p,output{color:#ffbf79;overflow-wrap:anywhere;white-space:pre-line}canvas{width:100%;height:120px}fieldset{border:0;padding:0;margin:0;min-width:0}progress{width:100%;height:22px;accent-color:#68e4cf}footer{margin:24px 0;color:#acc4db}
+</style>
+<header><h2>SEISMIC LAB / 4.2</h2><a target=_blank id=manual></a><button id=language></button></header>
+<div id=intro></div><form><fieldset><details id=manager><summary style="cursor:pointer;color:#68e4cf" id=manage></summary><article><a target=_blank href=/DATA_SOURCES.md id=terms></a><div id=availability></div><button type=button id=download></button><p role=status id=report></p><progress hidden max=4 id=transfer></progress></article></details><article><section id=source></section><br><section id=fields></section><p id=hint></p><div role=alert id=notice></div><button hidden type=button id=demo></button><canvas width=1200 height=180></canvas><section><button type=button id=preview></button><b dir=ltr id=meta></b></section></article>
+<article><section id=settings></section><p id=warning></p><section><button id=go></button><button type=button id=quit></button></section></article></fieldset></form>
+<div id=status hidden role=status><b id=percent></b><progress max=100 value=0></progress></div><output aria-live=polite></output>
+<footer dir=ltr>© 2026 Kayvan Doostkam · <a href=/LICENSE target=_blank>MIT License</a> · Code only / فقط کد</footer>
+<script>
+const $=s=>document.querySelector(s), f=$('form'), out=$('output'), ctx=$('canvas').getContext('2d');
+let fa=false,busy=false;
+const t=(en,ir)=>fa?ir:en, words=[];
+function bind(node,en,ir){words.push(()=>node.textContent=t(en,ir))}
+function field(area,key,en,ir,val,modes=''){
+ const label=document.createElement('label'), title=document.createElement('span');bind(title,en,ir);
+ const el=document.createElement(Array.isArray(val)?'select':'input');el.name=key;
+ if(Array.isArray(val))for(const [v,a,b] of val){const opt=new Option('',v);bind(opt,a,b||a);el.add(opt)}
+ else if(key==='file')el.type='file';else el.value=val;
+ label.append(title,el);if(modes)label.dataset.m=modes;$(area).append(label)
+}
+field('#source','mode','Ground motion','تحریک زمین',[
+ ['raw','Recorded motion','رکورد اصلی'],['scaled','Scale to PGA','مقیاس به PGA'],['mw','Estimate PGA from Mw','برآورد PGA از بزرگی'],['synth','Synthetic motion','تحریک مصنوعی'],['file','Local file','فایل شخصی']]);
+field('#source','record','Station record','رکورد ایستگاه', [['el','El Centro 1940 · NS'],['kobe','Kobe 1995 · 193 NS'],['sendai','Tohoku 2011 · Sendai NS'],['loma','Loma Prieta 1989 · Gilroy']], 'raw scaled mw');
+field('#source','file','CSV (time_s,ag_g) / AT2 (g)','CSV (time_s,ag_g) / AT2 (g)','', 'file');
+for(const [k,a,b,v,m] of [['pga','Target PGA (g)','شتاب هدف (g)',.35,'scaled synth'],['mw','Mw (4–7.6)','بزرگی Mw (۴ تا ۷٫۶)',6.5,'mw'],['depth','Depth (km)','عمق (km)',8,'mw'],['epi','Epicentral distance (km)','فاصله افقی (km)',10,'mw'],['vs','Vs30 (m/s)','Vs30 (m/s)',500,'mw'],['duration','Duration (s)','مدت (s)',30],['rise','Rise (s)','رشد (s)',4],['fall','Fall (s)','افت (s)',12],['freq','Band center (Hz)','مرکز باند (Hz)',2],['seed','Random seed','بذر تصادفی',42]])field('#fields',k,a,b,v,m||'synth');
+field('#settings','view','View','نما',[['3','Perspective','سه‌بعدی نمایشی'],['2','Front','روبه‌رو'],['r','Rotating','چرخشی']]);
+field('#settings','video','Export','خروجی',[['no','Images + data','تصاویر و داده‌ها'],['yes','Images + data + MP4','تصاویر، داده‌ها و MP4']]);
+field('#settings','speed','Playback (0.25–30×)','سرعت پخش (۰٫۲۵ تا ۳۰ برابر)',1);
+for(const [id,en,ir] of [['manual','User manual & sources','راهنما و منابع'],['language','فارسی','English'],['intro','Three hypothetical ten-story models: RC frame, steel frame and steel BRB frame.','سه مدل فرضی ۱۰ طبقه: قاب بتنی، قاب فولادی و قاب فولادی با مهاربند کمانش‌تاب.'],['warning','Spring yielding does not establish damage or collapse. Not for design.','تسلیم فنر به معنای تخریب یا فروریزش نیست. برای طراحی استفاده نشود.'],['preview','Preview acceleration','پیش‌نمایش شتاب'],['go','Run analysis & save','اجرای تحلیل و ذخیره'],['quit','Exit','پایان برنامه']])bind($('#'+id),en,ir);
+function resetNotice(){ $('#notice').textContent='';$('#demo').hidden=true;$('canvas').hidden=false }
+function update(){
+ resetNotice();
+ const mode=f.elements.mode.value;document.querySelectorAll('[data-m]').forEach(l=>l.hidden=!l.dataset.m.split(' ').includes(mode));
+ $('#hint').textContent=({mw:t('Bindi 2014 · strike slip. Scales amplitude only, not a site prediction.','Bindi 2014 · امتدادلغز؛ فقط دامنه تغییر می‌کند، نه پیش‌بینی محل.'),scaled:t('Constant factor; duration unchanged.','ضریب ثابت؛ مدت بدون تغییر.'),synth:t('Filtered noise with a time envelope.','نویز فیلترشده با پوش زمانی.'),file:t('Uniform time step in seconds; acceleration in g.','گام ثابت، زمان بر حسب ثانیه و شتاب بر حسب g.')})[mode]||t('Japanese records last about six minutes. Use faster playback for shorter videos.','رکوردهای ژاپن حدود ۶ دقیقه‌اند. برای ویدئوی کوتاه سرعت را افزایش دهید.');
+ ctx.clearRect(0,0,1200,180);$('#meta').textContent='';out.textContent='';$('#status').hidden=true;$('.bad')?.classList.remove('bad')
+}
+function localize(){document.documentElement.lang=fa?'fa':'en';document.documentElement.dir=fa?'rtl':'ltr';$('#manual').href=fa?'/README_FA.txt':'/README.md';words.forEach(fn=>fn());update()}
+function progress(n,s){const stage={input:t('Reading input','خواندن ورودی'),tables:t('Writing tables','ذخیره جدول‌ها'),images:t('Drawing images','تولید تصاویر'),video:t('Rendering video','ساخت فیلم'),encode:t('Finalizing MP4','نهایی‌سازی فیلم'),verify:t('Checking files','بررسی فایل‌ها'),done:t('Ready','آماده')}[s]||t('Solving model ','تحلیل مدل ')+s;
+ $('#status').hidden=false;$('progress').value=n;$('#percent').textContent=n+'% · '+stage}
+async function stream(response){
+ const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();let pending='';
+ while(true){const {value,done}=await reader.read();if(done)throw Error(t('Incomplete run','اجرای ناقص'));pending+=value;let lines=pending.split('\n');pending=lines.pop();for(const line of lines){const d=JSON.parse(line);if(d.percent==null)return d;progress(d.percent,d.stage)}}
+}
+async function run(preview){if(busy)return;busy=true;resetNotice();const r=Object.fromEntries(new FormData(f));r.lang=fa?'fa':'en';r.preview=preview;r.video=r.video==='yes';$('fieldset').disabled=$('#language').disabled=true;$('#status').hidden=true;$('.bad')?.classList.remove('bad');out.textContent=preview?t('Reading…','در حال خواندن…'):t('Keep this window open. Progress is stage-weighted.','پنجره را باز نگه دارید. درصد بر اساس وزن مراحل است.');if(!preview)progress(0,'input');
+ try{if(r.mode==='file'){if(r.file.size>6000000)throw Error(t('Maximum file size: 6 MB','حداکثر حجم فایل ۶ مگابایت است.'));r.text=await r.file.text()}delete r.file;
+ const response=await fetch('/run',{method:'POST',body:JSON.stringify(r)});if(!response.ok)throw Error('HTTP '+response.status);const d=preview?await response.json():await stream(response);
+ if(d.error){f.elements[d.field]?.classList.add('bad');if(d.field==='record'){
+ $('#demo').textContent=t('Preview synthetic motion instead','نمایش تحریک مصنوعی بدون دانلود');$('#demo').hidden=false;
+ $('#manager').open=true;throw Error(t('Record unavailable or modified. Use the record manager above or preview synthetic motion.','رکورد موجود نیست یا تغییر کرده است. از مدیریت رکوردها در بالا یا تحریک مصنوعی استفاده کنید.'))}throw Error(d.error)}
+ if(!preview){if(!d.folder)throw Error('Missing output');progress(100,'done');out.textContent=t('Saved to:','ذخیره شد:')+'\n'+d.folder+(d.review?t('\nTime-step sensitivity: inspect checks.txt.','\nحساسیت به گام زمانی؛ checks.txt را بررسی کنید.'):'');return}
+ ctx.clearRect(0,0,1200,180);ctx.fillStyle='#20465a';ctx.fillRect(1200*d.t5_s/d.duration_s,0,1200*d.d595_s/d.duration_s,180);ctx.strokeStyle='#68e4cf';ctx.lineWidth=2;ctx.beginPath();for(const [x,y] of d.xy)ctx.lineTo(1200*x/d.duration_s,90-85*y/d.pga_g);ctx.stroke();$('#meta').textContent=`PGA ${d.pga_g.toPrecision(4)} g | ${d.duration_s.toFixed(3)} s | D5–95 ${d.d595_s.toFixed(2)} s | IA ${d.arias_m_s.toPrecision(3)} m/s`;out.textContent=t('Shading: 5–95% of Arias intensity.','بازه رنگی: ۵ تا ۹۵ درصد شدت آریاس.')
+ }catch(e){$('#status').hidden=true;out.textContent=t('Error: ','خطا: ')+e.message;$('#notice').textContent=out.textContent;$('canvas').hidden=true;$('#meta').textContent=''}finally{busy=false;$('fieldset').disabled=$('#language').disabled=false}}
+f.elements.mode.value='synth';
+bind($('#manage'),'Station records · optional downloads','مدیریت رکوردها · دانلود اختیاری');
+bind($('#terms'),'Review sources and terms before downloading','پیش از دانلود، منابع و شرایط استفاده را بخوانید');
+bind($('#download'),'Download missing or invalid records','دانلود رکوردهای ناقص یا ناموجود');
+const stations=Array.from(f.elements.record.options);
+async function inventory(){
+ const state=await (await fetch('/records',{cache:'no-store'})).json();
+ $('#availability').replaceChildren(...stations.map(o=>{
+  const line=document.createElement('p');line.style.color=state[o.value]?'#68e4cf':'#ffbf79';
+  line.textContent=o.text+' · '+(state[o.value]?t('Verified','تأیید شد'):t('Missing or invalid','ناموجود یا نامعتبر'));return line}));
+ return stations.filter(o=>!state[o.value]);
+}
+$('#manager').ontoggle=()=>{if($('#manager').open)inventory().catch(e=>$('#report').textContent=e.message)};
+$('#download').onclick=async()=>{
+ if(busy||!confirm(t('After reviewing terms, fetch missing records from external providers?','پس از بررسی شرایط، رکوردهای ناقص از منابع خارجی دریافت شوند؟')))return;
+ busy=$('fieldset').disabled=$('#language').disabled=true;
+ const bar=$('#transfer'),report=$('#report'),errors=[]; let retry=false;
+ try{
+  const todo=await inventory();bar.max=todo.length||1;bar.value=0;bar.hidden=!todo.length;
+  for(const o of todo){
+   report.textContent=t('Downloading · ','دریافت · ')+o.text;
+   try{const result=await (await fetch('/install',{method:'POST',body:JSON.stringify({key:o.value})})).json();if(result.error)throw Error(result.error)}
+   catch(e){errors.push(o.text+': '+e.message)}
+   bar.value++;await inventory();
+  }
+  const missing=await inventory();retry=!missing.some(o=>o.value===f.elements.record.value);
+  report.textContent=missing.length?t('Retry or use synthetic motion.','دوباره تلاش کنید یا از تحریک مصنوعی استفاده کنید.')+'\n'+errors.join('\n'):t('All four files verified.','هر چهار فایل تأیید شدند.');
+ }catch(e){report.textContent=e.message}finally{busy=$('fieldset').disabled=$('#language').disabled=false;bar.hidden=true}
+ if(retry&&['raw','scaled','mw'].includes(f.elements.mode.value))run(true);
+};
+$('#demo').onclick=()=>{f.elements.mode.value='synth';update();run(true)};
+f.oninput=e=>{if(!['video','view','speed'].includes(e.target.name))update();else{$('#status').hidden=true;out.textContent=''}};f.onchange=e=>{if(['mode','record'].includes(e.target.name)&&f.elements.mode.value!=='file')run(true)};f.onsubmit=e=>{e.preventDefault();run(false)};$('#language').onclick=()=>{fa=!fa;localize();if($('#manager').open)inventory();run(true)};$('#preview').onclick=()=>run(true);$('#quit').onclick=async()=>{await fetch('/exit',{method:'POST'});document.body.textContent=t('Application closed.','برنامه بسته شد.')};localize();run(true)
+</script></html>

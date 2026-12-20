@@ -1,0 +1,7 @@
+records/
+results/
+__pycache__/
+*.py[cod]
+.spyproject/
+.venv/
+.DS_Store
